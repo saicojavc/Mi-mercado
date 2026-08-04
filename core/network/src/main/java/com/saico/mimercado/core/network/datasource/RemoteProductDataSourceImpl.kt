@@ -1,8 +1,6 @@
-package com.saico.mimercado.core.data.repository
+package com.saico.mimercado.core.network.datasource
 
-import com.saico.mimercado.core.common.CategoryMapper
-import com.saico.mimercado.core.common.UsdaImageResolver
-import com.saico.mimercado.core.domain.repository.ProductRepository
+import com.saico.mimercado.core.domain.datasource.RemoteProductDataSource
 import com.saico.mimercado.core.model.Product
 import com.saico.mimercado.core.model.ProductDetails
 import com.saico.mimercado.core.network.BuildConfig
@@ -14,31 +12,16 @@ import kotlinx.coroutines.coroutineScope
 import java.util.Locale
 import javax.inject.Inject
 
-class NetworkProductRepository @Inject constructor(
+class RemoteProductDataSourceImpl @Inject constructor(
     private val usdaService: USDAFoodDataService,
     private val offService: OffApiService
-) : ProductRepository {
+) : RemoteProductDataSource {
 
-    override suspend fun getProducts(
-        category: String?,
-        searchQuery: String?,
-        store: String?,
-        page: Int
-    ): Result<List<Product>> = coroutineScope {
+    override suspend fun getProducts(query: String, page: Int): Result<List<Product>> = coroutineScope {
         try {
-            val isUpc = searchQuery != null && searchQuery.all { it.isDigit() } && searchQuery.length >= 8
-            
-            val baseQuery = when {
-                !searchQuery.isNullOrBlank() -> searchQuery
-                !category.isNullOrBlank() && category != "Todos" -> CategoryMapper.mapToEnglish(category)
-                else -> "food"
-            }
-            
-            val finalQuery = if (!store.isNullOrBlank() && !isUpc) "$baseQuery $store" else baseQuery
-            
             val usdaResponse = usdaService.searchFoods(
                 apiKey = BuildConfig.USDA_API_KEY,
-                query = finalQuery,
+                query = query,
                 dataType = "Branded",
                 page = page
             )
@@ -52,9 +35,7 @@ class NetworkProductRepository @Inject constructor(
                         try {
                             val offResponse = offService.getProductMetadata(upc)
                             if (offResponse.status == 1) {
-                                imageUrl = offResponse.product?.imageFrontUrl 
-                                    ?: offResponse.product?.imageUrl 
-                                    ?: ""
+                                imageUrl = offResponse.product?.imageFrontUrl ?: offResponse.product?.imageUrl ?: ""
                             }
                         } catch (e: Exception) {}
                     }
@@ -63,7 +44,7 @@ class NetworkProductRepository @Inject constructor(
                         id = dto.fdcId.toString(),
                         upc = upc,
                         nombre = dto.description.formatTitleCase(),
-                        categoria = category ?: dto.foodCategory ?: "General",
+                        categoria = dto.foodCategory ?: "General",
                         imageUrl = imageUrl,
                         brands = dto.brandOwner?.formatTitleCase() ?: "American Brand"
                     )
