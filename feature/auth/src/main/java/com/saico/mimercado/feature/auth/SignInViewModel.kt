@@ -31,4 +31,8 @@ class SignInViewModel @Inject constructor(
             )
         }
     }
+
+    fun onSignInError(errorMessage: String) {
+        _uiState.update { it.copy(isLoading = false, error = errorMessage) }
+    }
 }

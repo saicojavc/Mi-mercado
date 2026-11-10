@@ -133,13 +133,16 @@ fun SignInScreen(
                                     val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
                                     viewModel.onGoogleSignInResult(idToken)
                                 } catch (e: Exception) {
-                                    Log.e("SignIn", "❌ Error al extraer token: ${e.message}")
+                                    Log.e("SignIn", "❌ Error al extraer token: ${e.message}", e)
+                                    viewModel.onSignInError("Error token: ${e.message}")
                                 }
                             }
                         } catch (e: GetCredentialException) {
-                            Log.e("SignIn", "❌ getCredential falló: ${e::class.simpleName}")
+                            Log.e("SignIn", "type=${e.type} msg=${e.message}", e)
+                            viewModel.onSignInError("type=${e.type} msg=${e.message}")
                         } catch (e: Exception) {
-                            Log.e("SignIn", "❌ Falló: ${e.message}")
+                            Log.e("SignIn", "❌ Falló: class=${e::class.java.name} msg=${e.message}", e)
+                            viewModel.onSignInError("class=${e::class.java.name} msg=${e.message}")
                         }
                     }
                 },

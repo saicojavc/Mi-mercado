@@ -2,6 +2,7 @@ package com.saico.mimercado.core.network.di
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.saico.mimercado.core.network.BuildConfig
 import com.saico.mimercado.core.network.api.OffApiService
 import com.saico.mimercado.core.network.api.PexelsApiService
 import com.saico.mimercado.core.network.api.USDAFoodDataService
@@ -14,6 +15,7 @@ import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
+import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Singleton
 
@@ -37,17 +39,23 @@ object NetworkModule {
     @Singleton
     fun provideOkHttpClient(): OkHttpClient {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.HEADERS
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BODY
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
         }
 
         val userAgentInterceptor = Interceptor { chain ->
             val request = chain.request().newBuilder()
-                .header("User-Agent", "MiMercadoApp - Android - contact@saico.com")
+                .header("User-Agent", "MiMercadoApp - Android - https://mimercado.saico.com")
                 .build()
             chain.proceed(request)
         }
 
         return OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
             .addInterceptor(loggingInterceptor)
             .addInterceptor(userAgentInterceptor)
             .build()

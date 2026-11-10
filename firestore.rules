@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isMember(householdId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid));
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Join codes lookup
+    match /joinCodes/{code} {
+      allow read, create, update, delete: if isAuthenticated();
+    }
+
+    // Household root and sub-collections
+    match /households/{householdId} {
+      allow read, create: if isAuthenticated();
+      allow update, delete: if isMember(householdId);
+
+      match /members/{memberId} {
+        allow read, create, update, delete: if isAuthenticated();
+      }
+
+      match /lists/{listId} {
+        allow read, write: if isMember(householdId);
+        allow delete: if isMember(householdId) && resource.data.type != 'MAIN';
+
+        match /items/{itemId} {
+          allow read, write: if isMember(householdId);
+        }
+      }
+
+      match /favorites/{favoriteId} {
+        allow read, write: if isMember(householdId);
+      }
+
+      match /customProducts/{productId} {
+        allow read, write: if isMember(householdId);
+      }
+    }
+  }
+}

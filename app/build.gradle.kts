@@ -24,7 +24,7 @@ android {
         applicationId = "com.saico.mimercado"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 2
+        versionCode = 6
         versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -61,7 +61,6 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:data"))
     implementation(project(":core:network"))
-    implementation(project(":core:database"))
     implementation(project(":core:datastore"))
     implementation(project(":feature:products"))
     implementation(project(":feature:lists"))

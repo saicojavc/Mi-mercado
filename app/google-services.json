@@ -31,6 +31,22 @@
           }
         },
         {
+          "client_id": "468440647882-dpgedism2nbj2u1ouggn93ebe7dkq4q8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.saico.mimercado",
+            "certificate_hash": "136dde01785d2873ccc36d208d522ef3e057a3da"
+          }
+        },
+        {
+          "client_id": "468440647882-qnvf9h7hbh6b9fl8e78srsucq92k7qdd.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.saico.mimercado",
+            "certificate_hash": "a730fe4765a7957a54ba8502746cc3d28d0954f2"
+          }
+        },
+        {
           "client_id": "468440647882-mg72hu29e0nva4l21kcfmiabaelba78q.apps.googleusercontent.com",
           "client_type": 3
         }

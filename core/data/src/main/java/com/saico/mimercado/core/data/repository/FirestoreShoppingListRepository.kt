@@ -35,7 +35,7 @@ class FirestoreShoppingListRepository @Inject constructor(
             .collection("lists")
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    trySend(emptyList())
+                    close(error)
                     return@addSnapshotListener
                 }
 
@@ -117,7 +117,11 @@ class FirestoreShoppingListRepository @Inject constructor(
             .collection("lists")
             .document(listId)
             .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null || !snapshot.exists()) {
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                if (snapshot == null || !snapshot.exists()) {
                     trySend(null)
                     return@addSnapshotListener
                 }
@@ -291,7 +295,7 @@ class FirestoreShoppingListRepository @Inject constructor(
             .collection("items")
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    trySend(emptyList())
+                    close(error)
                     return@addSnapshotListener
                 }
                 val items = snapshot?.documents?.mapNotNull { doc ->
