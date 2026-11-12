@@ -7,6 +7,7 @@ import javax.inject.Inject
 class UpdateMemberRoleUseCase @Inject constructor(
     private val repository: HouseholdRepository
 ) {
-    suspend operator fun invoke(householdId: String, uid: String, role: MemberRole): Result<Unit> =
-        repository.updateMemberRole(householdId, uid, role)
+    suspend operator fun invoke(householdId: String, targetUid: String, role: MemberRole): Result<Unit> {
+        return repository.updateMemberRole(householdId, targetUid, role)
+    }
 }

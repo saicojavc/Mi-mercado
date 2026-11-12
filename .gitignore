@@ -17,8 +17,5 @@ local.properties
 firebase.json
 .firebaserc
 .env
-implementation_plan.artifact.md
-task.artifact.md
-walkthrough.artifact.md
+*.artifact.md
 .agents
-*.md

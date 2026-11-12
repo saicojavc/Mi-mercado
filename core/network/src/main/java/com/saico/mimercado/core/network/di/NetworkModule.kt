@@ -38,9 +38,18 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideOkHttpClient(): OkHttpClient {
-        val loggingInterceptor = HttpLoggingInterceptor().apply {
+        val loggingInterceptor = HttpLoggingInterceptor { message ->
+            var redacted = message
+            if (redacted.contains("Authorization:", ignoreCase = true)) {
+                redacted = redacted.replace(Regex("Authorization: .*", RegexOption.IGNORE_CASE), "Authorization: [REDACTED]")
+            }
+            if (redacted.contains("api_key=", ignoreCase = true)) {
+                redacted = redacted.replace(Regex("api_key=[^&]*", RegexOption.IGNORE_CASE), "api_key=[REDACTED]")
+            }
+            android.util.Log.d("OkHttp", redacted)
+        }.apply {
             level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY
+                HttpLoggingInterceptor.Level.HEADERS
             } else {
                 HttpLoggingInterceptor.Level.NONE
             }
@@ -48,7 +57,7 @@ object NetworkModule {
 
         val userAgentInterceptor = Interceptor { chain ->
             val request = chain.request().newBuilder()
-                .header("User-Agent", "MiMercadoApp - Android - https://mimercado.saico.com")
+                .header("User-Agent", "MiMercadoApp - Android")
                 .build()
             chain.proceed(request)
         }

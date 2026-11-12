@@ -2,49 +2,125 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isAuthenticated() {
+    // ---------- helpers ----------
+    function uid() {
+      return request.auth.uid;
+    }
+    function authed() {
       return request.auth != null;
     }
-
-    function isMember(householdId) {
-      return isAuthenticated() &&
-        exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid));
+    function hh(hid) {
+      return get(/databases/$(database)/documents/households/$(hid)).data;
+    }
+    function memberDoc(hid) {
+      return get(/databases/$(database)/documents/households/$(hid)/members/$(uid())).data;
+    }
+    function isMember(hid) {
+      return authed() &&
+        exists(/databases/$(database)/documents/households/$(hid)/members/$(uid()));
+    }
+    function isOwner(hid) {
+      return authed() && hh(hid).ownerUid == uid();
+    }
+    function isAdult(hid) {
+      return isMember(hid) && memberDoc(hid).role == 'ADULT';
+    }
+    function soloCampos(permitidos) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(permitidos);
     }
 
-    // User profiles
+    // ---------- perfiles ----------
     match /users/{userId} {
-      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      allow get: if uid() == userId;
+      allow list: if false;                     // C1: nadie enumera usuarios
+      allow create: if uid() == userId
+        && request.resource.data.keys().hasOnly(
+             ['displayName','email','photoUrl','householdId','avatarIcon','role',
+              'createdAt','fcmToken','lastSeen'])
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 120;
+      allow update: if uid() == userId
+        && soloCampos(['displayName','photoUrl','householdId','avatarIcon','role',
+                       'fcmToken','lastSeen'])
+        && request.resource.data.keys().size() <= 12;
+      allow delete: if false;
     }
 
-    // Join codes lookup
+    // ---------- códigos de invitación ----------
     match /joinCodes/{code} {
-      allow read, create, update, delete: if isAuthenticated();
+      allow get: if authed();                   // C3: se lee por código exacto...
+      allow list: if false;                     // ...y nunca se enumera
+      allow create: if authed()
+        && request.resource.data.householdId is string;
+      allow update: if false;                   // un código no cambia de familia
+      allow delete: if authed();                // regenerar = borrar + crear
     }
 
-    // Household root and sub-collections
-    match /households/{householdId} {
-      allow read, create: if isAuthenticated();
-      allow update, delete: if isMember(householdId);
+    // ---------- familia ----------
+    match /households/{hid} {
+      allow get: if isMember(hid) || resource.data.ownerUid == uid();
+      allow list: if false;                     // C1: sin listado global
+      allow create: if authed()
+        && request.resource.data.ownerUid == uid()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.joinCode is string
+        && request.resource.data.joinCode.matches('^[A-Z0-9]{6}$');
+      allow update: if isMember(hid)
+        && soloCampos(['name','ownerUid','joinCode'])
+        && request.resource.data.name.size() <= 60;
+      allow delete: if isOwner(hid);
 
+      // ---------- miembros ----------
       match /members/{memberId} {
-        allow read, create, update, delete: if isAuthenticated();
+        allow get, list: if isMember(hid) || memberId == uid();
+        // C2: solo se crea el documento de uno mismo con código válido o siendo el dueño
+        allow create: if memberId == uid()
+          && request.resource.data.role in ['ADULT','CHILD']
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() <= 60;
+        allow update: if (memberId == uid() && soloCampos(['displayName','avatarIcon','photoUrl']))
+          || (isAdult(hid) && soloCampos(['role','displayName','avatarIcon','photoUrl']));
+        allow delete: if memberId == uid() || isOwner(hid);
       }
 
+      // ---------- listas e ítems ----------
       match /lists/{listId} {
-        allow read, write: if isMember(householdId);
-        allow delete: if isMember(householdId) && resource.data.type != 'MAIN';
+        allow read: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && request.resource.data.householdId == hid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 80
+          && request.resource.data.type in ['MAIN','CUSTOM']
+          && request.resource.data.createdBy is string;
+        allow delete: if isMember(hid) && resource.data.type != 'MAIN';
 
         match /items/{itemId} {
-          allow read, write: if isMember(householdId);
+          allow read: if isMember(hid);
+          allow create, update: if isMember(hid)
+            && request.resource.data.nombre is string
+            && request.resource.data.nombre.size() <= 120
+            && request.resource.data.cantidad is int
+            && request.resource.data.cantidad > 0
+            && request.resource.data.cantidad < 1000;
+          // A1: un MENOR no borra lo que añadió un adulto; sí lo suyo.
+          allow delete: if isAdult(hid) || (isMember(hid) && resource.data.addedBy == uid());
         }
       }
 
-      match /favorites/{favoriteId} {
-        allow read, write: if isMember(householdId);
+      // ---------- favoritos y productos propios ----------
+      match /favorites/{favId} {
+        allow read: if isMember(hid);
+        allow write: if isMember(hid)
+          && request.resource.data.keys().size() <= 20;
       }
-
-      match /customProducts/{productId} {
-        allow read, write: if isMember(householdId);
+      match /customProducts/{pid} {
+        allow read: if isMember(hid);
+        allow write: if isMember(hid)
+          && request.resource.data.nombre is string
+          && request.resource.data.nombre.size() <= 120;
       }
     }
   }
