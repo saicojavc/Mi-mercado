@@ -1,5 +1,6 @@
 package com.saico.mimercado.core.network.datasource
 
+import android.util.Log
 import com.saico.mimercado.core.domain.datasource.RemoteProductDataSource
 import com.saico.mimercado.core.model.Product
 import com.saico.mimercado.core.model.ProductDetails
@@ -17,10 +18,13 @@ class RemoteProductDataSourceImpl @Inject constructor(
     private val offService: OffApiService
 ) : RemoteProductDataSource {
 
+    private val effectiveApiKey: String
+        get() = BuildConfig.USDA_API_KEY.ifBlank { "DEMO_KEY" }
+
     override suspend fun getProducts(query: String, page: Int): Result<List<Product>> = coroutineScope {
         try {
             val usdaResponse = usdaService.searchFoods(
-                apiKey = BuildConfig.USDA_API_KEY,
+                apiKey = effectiveApiKey,
                 query = query,
                 dataType = "Branded",
                 page = page
@@ -37,7 +41,9 @@ class RemoteProductDataSourceImpl @Inject constructor(
                             if (offResponse.status == 1) {
                                 imageUrl = offResponse.product?.imageFrontUrl ?: offResponse.product?.imageUrl ?: ""
                             }
-                        } catch (e: Exception) {}
+                        } catch (e: Exception) {
+                            Log.w("RemoteProduct", "OFF metadata error for UPC $upc: ${e.message}")
+                        }
                     }
 
                     Product(
@@ -46,20 +52,21 @@ class RemoteProductDataSourceImpl @Inject constructor(
                         nombre = dto.description.formatTitleCase(),
                         categoria = dto.foodCategory ?: "General",
                         imageUrl = imageUrl,
-                        brands = dto.brandOwner?.formatTitleCase() ?: "American Brand"
+                        brands = dto.brandOwner?.formatTitleCase() ?: "Generico"
                     )
                 }
             }.awaitAll()
             
             Result.success(products)
         } catch (e: Exception) {
+            Log.e("RemoteProduct", "USDA searchFoods error for query '$query': ${e.message}", e)
             Result.failure(e)
         }
     }
 
     override suspend fun getProductDetails(fdcId: String): Result<ProductDetails> = coroutineScope {
         try {
-            val dto = usdaService.getFoodDetails(fdcId, BuildConfig.USDA_API_KEY)
+            val dto = usdaService.getFoodDetails(fdcId, effectiveApiKey)
             val upc = dto.gtinUpc ?: ""
             
             val imageUrlAsync = async {
@@ -70,7 +77,9 @@ class RemoteProductDataSourceImpl @Inject constructor(
                         if (offResponse.status == 1) {
                             url = offResponse.product?.imageFrontUrl ?: offResponse.product?.imageUrl ?: ""
                         }
-                    } catch (e: Exception) {}
+                    } catch (e: Exception) {
+                        Log.w("RemoteProduct", "OFF metadata error for fdcId $fdcId: ${e.message}")
+                    }
                 }
                 url
             }
@@ -81,20 +90,21 @@ class RemoteProductDataSourceImpl @Inject constructor(
                 id = dto.fdcId.toString(),
                 upc = upc,
                 name = dto.description.formatTitleCase(),
-                brand = dto.brandOwner?.formatTitleCase() ?: "American Brand",
+                brand = dto.brandOwner?.formatTitleCase() ?: "Generico",
                 category = dto.foodCategory ?: "General",
                 imageUrl = imageUrl,
-                ingredients = dto.ingredients ?: "No ingredients listed",
+                ingredients = dto.ingredients ?: "Sin ingredientes especificados",
                 nutrients = mapOf(
-                    "Calories" to (dto.labelNutrients?.calories?.value ?: 0.0),
-                    "Protein" to (dto.labelNutrients?.protein?.value ?: 0.0),
-                    "Fat" to (dto.labelNutrients?.fat?.value ?: 0.0),
-                    "Carbs" to (dto.labelNutrients?.carbohydrates?.value ?: 0.0),
-                    "Sodium" to (dto.labelNutrients?.sodium?.value ?: 0.0)
+                    "Calorías" to (dto.labelNutrients?.calories?.value ?: 0.0),
+                    "Proteína" to (dto.labelNutrients?.protein?.value ?: 0.0),
+                    "Grasas" to (dto.labelNutrients?.fat?.value ?: 0.0),
+                    "Carbohidratos" to (dto.labelNutrients?.carbohydrates?.value ?: 0.0),
+                    "Sodio" to (dto.labelNutrients?.sodium?.value ?: 0.0)
                 )
             )
             Result.success(details)
         } catch (e: Exception) {
+            Log.e("RemoteProduct", "USDA getFoodDetails error for fdcId '$fdcId': ${e.message}", e)
             Result.failure(e)
         }
     }
