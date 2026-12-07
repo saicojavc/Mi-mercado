@@ -19,3 +19,6 @@ firebase.json
 .env
 *.artifact.md
 .agents
+
+# Firebase config local (contiene claves del proyecto)
+app/google-services.json

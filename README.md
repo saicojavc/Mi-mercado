@@ -92,6 +92,14 @@ around the current name.
 
 ---
 
+## Firebase configuration
+
+`app/google-services.json` is **not** in the repository. To build locally, create a Firebase project
+(Android app with package `com.saico.mimercado`), download the config and place it at
+`app/google-services.json`; `app/google-services.example.json` shows the expected shape. The
+Firestore rules in `firestore.rules` are the contract: every document is scoped to a household
+member, so the client API key being public is not what protects the data.
+
 ## Project setup
 
 1. **Firebase**: place your `google-services.json` in `app/`. The
